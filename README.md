@@ -9,9 +9,9 @@ Query parameter abstractions for `Pure.RelationalSchema.Storage.PureQL.Projectio
 
 ## Overview
 
-A PureQL query can read named parameters. `Pure.RelationalSchema.Storage.PureQL.Projection` binds them by name to PureQL literals: `PureQL.CSharp.Model.Literals.ILiteral` and its 16 records, from `LiteralInteger(long)` to `LiteralUuidNullable()`, one with a value and one typed null for each of the eight PureQL types. A list parameter (`ListParamInteger` to `ListParamUuid`), which only `in` reads, is bound to a list literal: `ListLiteralInteger(IEnumerable<long>)` to `ListLiteralUuid(IEnumerable<Guid>)` in `PureQL.CSharp.Model.Lists`, one for each type.
+A PureQL query can read named parameters. `Pure.RelationalSchema.Storage.PureQL.Projection` binds them by name: its `PureQLProjection` constructors take the parameters as an `IReadOnlyDictionary<string, IParameter>`, the interfaces of this package, and read each one themselves. A scalar parameter is bound to a query parameter of its type (`integer`, `decimal`, `string`, `boolean`, `date`, `time`, `datetime` or `uuid`), a typed null (`Nullable` true) only to a nullable one, and an `integer` also to a `decimal`. A list parameter (`ListParamInteger` to `ListParamUuid`), which only `in` reads, is bound to an `IListParameter` of the matching list type (`integerList` to `uuidList`).
 
-This package holds the Pure-style counterparts of those literals. A parameter is its PureQL type and its value as the text a stored cell would hold, built from `Pure.Primitives.Abstractions` only. It does not depend on `PureQL.CSharp.Model`, so a parameter can be stored or sent as data (for example by an AOT-compatible domain layer) and turned into a literal when the query is run. A list parameter is its PureQL list type and its items, each a parameter of the item type. The implementations live in `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters`.
+This package holds those interfaces. A parameter is its PureQL type and its value as the text a stored cell would hold, built from `Pure.Primitives.Abstractions` only. It does not depend on `PureQL.CSharp.Model` or the projection, so a parameter can be stored or sent as data (for example by an AOT-compatible domain layer) and handed to the projection as it is: there is no conversion to a PureQL literal to write. The projection parses the text and fails the query when it is not a value of the bound type. A list parameter is its PureQL list type and its items, each a parameter of the item type. The implementations live in `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters`.
 
 ## Installation
 
@@ -146,54 +146,22 @@ IListParameter statuses = new ListParameter(
 
 Build the text yourself, or from a formatted .NET value with `new String(text)`. The `Pure.Primitives` constructors that format an `IDate`, `ITime` or `IDateTime` write another format (`10/29/2026`, for example), which is not cell text.
 
-When the query runs, each parameter becomes the PureQL literal its type names, a list parameter the list literal of its items, and the literals bind the query's parameters by name:
+The projection takes the parameters by name, as they are. Pass them as an `IReadOnlyDictionary<string, IParameter>` (`datasets` and `query` are the stored datasets and the PureQL query, as in the projection's own README):
 
 ```csharp
-using System.Globalization;
-using PureQL.CSharp.Model.Lists;
-using PureQL.CSharp.Model.Literals;
+using Pure.RelationalSchema.Storage.PureQL.Projection;
 
-static ILiteral Literal(IParameter parameter)
+IReadOnlyDictionary<string, IParameter> parameters = new Dictionary<string, IParameter>
 {
-    string text = parameter.Value.TextValue;
-    CultureInfo invariant = CultureInfo.InvariantCulture;
-
-    return (parameter.Type.Name.TextValue, parameter.Type.Nullable.BoolValue) switch
-    {
-        ("integer", false) => new LiteralInteger(long.Parse(text, invariant)),
-        ("decimal", false) => new LiteralDecimal(decimal.Parse(text, invariant)),
-        ("date", false) => new LiteralDate(DateOnly.Parse(text, invariant)),
-        ("date", true) => new LiteralDateNullable(),
-        // ... the other types
-        _ => throw new ArgumentException($"{parameter.Type.Name.TextValue} is unknown."),
-    };
-}
-
-static ILiteral ListLiteral(IListParameter parameter)
-{
-    IEnumerable<string> texts = parameter.Items.Select(item => item.Value.TextValue);
-    CultureInfo invariant = CultureInfo.InvariantCulture;
-
-    return parameter.Type.Name.TextValue switch
-    {
-        "integerList" => new ListLiteralInteger(
-            [.. texts.Select(text => long.Parse(text, invariant))]
-        ),
-        "stringList" => new ListLiteralString([.. texts]),
-        // ... the other list types
-        _ => throw new ArgumentException($"{parameter.Type.Name.TextValue} is unknown."),
-    };
-}
-
-IReadOnlyDictionary<string, ILiteral> literals = new Dictionary<string, ILiteral>
-{
-    ["price"] = Literal(price),
-    ["shippedBefore"] = Literal(shippedBefore),
-    ["statuses"] = ListLiteral(statuses),
+    ["price"] = price,
+    ["shippedBefore"] = shippedBefore,
+    ["statuses"] = statuses,
 };
 
-PureQLProjection projection = new PureQLProjection(datasets, query, literals);
+PureQLProjection projection = new PureQLProjection(datasets, query, parameters);
 ```
+
+The projection parses each value itself, so a parameter that is not bound, is of another type than the query parameter, or has text that is not a value of its type fails the query when the projection is built.
 
 ## Design Principles
 
@@ -215,6 +183,6 @@ PureQLProjection projection = new PureQLProjection(datasets, query, literals);
 
 ## Related packages
 
-- `Pure.RelationalSchema.Storage.PureQL.Projection` — runs PureQL queries over stored relational data and binds their parameters to PureQL literals
+- `Pure.RelationalSchema.Storage.PureQL.Projection` — runs PureQL queries over stored relational data and binds their parameters, taking them as the interfaces of this package
 - `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters` — the implementations of these interfaces
 - `PureQL.CSharp.Model` — the PureQL literals and types these interfaces mirror
