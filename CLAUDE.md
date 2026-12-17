@@ -34,7 +34,7 @@ The `Value` of a non-null `date`, `time` or `datetime` parameter may be date mat
 
 A list parameter's `Value` is informational, since the projection reads `Items`: a JSON array of the items' `Value` texts, each as a JSON string, in order (`["paid","shipped"]`, `["1","2.5"]`, `[]` for an empty list).
 
-Converting a parameter to a literal, parsing and validation belong to the implementations in `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters`. Do not add records here, and do not reference `PureQL.CSharp.Model` or the projection: in XML docs, name their types with `<c>`, not `<see cref>`.
+The projection takes an `IParameter` as it is (its `PureQLProjection` constructors take an `IReadOnlyDictionary<string, IParameter>`), and parses and validates its text itself, so no conversion to a literal exists. Building the cell text belongs to the implementations in `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters`. Do not add records here, and do not reference `PureQL.CSharp.Model` or the projection: in XML docs, name their types with `<c>`, not `<see cref>`.
 
 **Dependencies:** only `Pure.Primitives.Abstractions` (4.4.0). Keep its version aligned with what the projection resolves, and do not add references to packages that come transitively.
 
