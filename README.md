@@ -24,7 +24,7 @@ dotnet add package Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Ab
 | Name | Namespace | Description |
 |------|-----------|-------------|
 | `IParameterType` | `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions.ParameterType` | `IString Name`, the PureQL type name, and `IBool Nullable`, true for the typed-null variant: the counterpart of `PureQL.CSharp.Model.Types.IType` |
-| `IParameter` | `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions.Parameter` | `IParameterType Type` and `IString Value`, the bound value as invariant cell text: the counterpart of `ILiteral` |
+| `IParameter` | `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions.Parameter` | `IParameterType Type` and `IString Value`, the bound value as invariant cell text, or date math for a date, time or datetime: the counterpart of `ILiteral` |
 | `IListParameter` | `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions.ListParameter` | An `IParameter` with `IEnumerable<IParameter> Items`, the items of the list as parameters of the item type: the counterpart of the list literals `ListLiteralInteger` … `ListLiteralUuid` |
 
 `Name` is one of `integer`, `decimal`, `string`, `boolean`, `date`, `time`, `datetime` and `uuid`. `Nullable` is true only for a typed null, such as `LiteralIntegerNullable`: the PureQL model has no nullable literal that holds a value. A list parameter's `Name` is one of the list type names below, and its `Nullable` is always false.
@@ -45,6 +45,26 @@ dotnet add package Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Ab
 | `uuid` | `3f2504e0-4f89-11d3-9a0c-0305e82c3301` (lower case, `D` format) | `LiteralUuid(...)` |
 
 A typed null is the empty string, the storage layer's NULL. For a `string` parameter, `Nullable` tells a typed null from the empty string.
+
+### Date math
+
+The `Value` of a non-null `date`, `time` or `datetime` parameter may instead be date math, a value relative to the instant a query runs. `Pure.RelationalSchema.Storage.PureQL.Projection` accepts exactly this grammar, taken from its `DateMath`, and fails the query when the text of such a parameter does not follow it:
+
+```
+dateMath = "now" { sign amount unit }
+sign     = "+" | "-"
+amount   = one or more digits "0" to "9", at most 2147483647
+unit     = "y" | "M" | "d" | "h" | "m" | "s"
+```
+
+- **Starts with `now`.** A date, time or datetime `Value` that starts with `now` is date math, so `now` alone is the instant the query runs, and anything after it that is not well formed, such as `nowhere` or `now-10`, fails the query. The text is case-sensitive: `Now` is not date math, and is not a date either.
+- **Units.** `y` years, `M` months, `d` days, `h` hours, `m` minutes and `s` seconds, each written as its sign, its amount and the unit: `now-10d`, `now-1M-5d`, `now+2h+30m`. Each unit appears at most once, in the order `y M d h m s`, and every part has the same sign: `now-1M+5d` and `now-5d-1M` fail.
+- **By type.** A `date` takes `y`, `M` and `d`; a `time` takes `h`, `m` and `s`; a `datetime` takes all six. `now-1h` is therefore not a `date`.
+- **Evaluation.** The projection starts from the UTC instant the query runs, truncated to the microsecond. Years and months move it by calendar months together, the day clamped to the end of a shorter month (`now-1M` on March 31st is the last day of February); then the days, hours, minutes and seconds are added. A `date` is the UTC date of the result and a `time` its UTC time of day, wrapping around midnight; a `datetime` is the UTC instant, with no offset. A result outside the years 0001 to 9999, or an amount above 2147483647, fails the query.
+- **Re-evaluated.** The projection checks the text when it is built, and evaluates it again at the instant each run starts, so `now-10d` follows the clock for as long as the projection is used.
+- **Only a scalar.** Date math is read in the `Value` of a scalar parameter. A typed null is null, whatever its `Value`, and the items of a `dateList`, `timeList` or `datetimeList` are read as plain dates, times and datetimes, never as date math.
+
+`Pure.RelationalSchema.Storage.PureQL.Projection.Parameters` writes it for you: `CurrentDateParameter` is `now`, and `DateOffsetParameter(new Long(-10))` is `now-10d`.
 
 ### List parameters
 

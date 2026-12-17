@@ -30,6 +30,8 @@ This is an **interfaces-only NuGet library**: no implementations, no tests. Ever
 
 `Value` is invariant cell text, in the format the projection writes and parses stored cells (`CellText.cs` and `StoredColumn.cs` in that repo): `True`/`False`, invariant integers, exact decimals without exponent or trailing zeros in the fraction, `yyyy-MM-dd` dates, `HH:mm:ss` times, `yyyy-MM-ddTHH:mm:ss` datetimes in UTC without an offset, lower case `D`-format uuids; fractional seconds only when present. A typed null is the empty string. If the projection changes that format, update the XML docs and the README here.
 
+The `Value` of a non-null `date`, `time` or `datetime` parameter may be date math instead (`now`, `now-10d`, `now-1M-5d`): `now`, then at most one part per unit in the order `y M d h m s`, each a sign, digits and the unit, all of one sign; a date takes `y M d`, a time `h m s`, a datetime all six. The projection parses and evaluates it (`DateMath.cs` in that repo), at the instant each run starts; list items are never date math. If its grammar changes, update the XML docs on `IParameter` and the README here.
+
 A list parameter's `Value` is informational, since the projection reads `Items`: a JSON array of the items' `Value` texts, each as a JSON string, in order (`["paid","shipped"]`, `["1","2.5"]`, `[]` for an empty list).
 
 Converting a parameter to a literal, parsing and validation belong to the implementations in `Pure.RelationalSchema.Storage.PureQL.Projection.Parameters`. Do not add records here, and do not reference `PureQL.CSharp.Model` or the projection: in XML docs, name their types with `<c>`, not `<see cref>`.

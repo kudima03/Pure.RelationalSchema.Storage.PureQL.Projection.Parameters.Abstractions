@@ -26,6 +26,21 @@ public interface IParameter
     /// digits, only when present. A typed null is the empty string. A list parameter,
     /// <see cref="ListParameter.IListParameter"/>, holds a JSON array of its items'
     /// values instead.
+    /// <para>
+    /// The value of a non-null <c>date</c>, <c>time</c> or <c>datetime</c> parameter may
+    /// instead be date math, relative to the UTC instant a query runs, which the
+    /// projection evaluates again each time it runs: <c>now</c>, then any number of
+    /// parts, each a sign (<c>+</c> or <c>-</c>), an amount of digits (at most
+    /// 2147483647) and a unit, such as <c>now-10d</c> or <c>now-1M-5d</c>. The units are
+    /// <c>y</c> (years), <c>M</c> (months), <c>d</c> (days), <c>h</c> (hours), <c>m</c>
+    /// (minutes) and <c>s</c> (seconds), each at most once, in that order, and all parts
+    /// have the same sign. A date takes <c>y</c>, <c>M</c> and <c>d</c>, a time
+    /// <c>h</c>, <c>m</c> and <c>s</c>, a datetime all six. Years and months are added as
+    /// calendar months, the day clamped to the end of a shorter month, then the days,
+    /// hours, minutes and seconds; a time wraps around midnight. Text that starts with
+    /// <c>now</c> and does not follow this grammar fails the query. The items of a list
+    /// parameter are never date math.
+    /// </para>
     /// </summary>
     public IString Value { get; }
 }
